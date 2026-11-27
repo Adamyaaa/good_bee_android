@@ -8,7 +8,7 @@ Native mobile companion repository for the Good Bee 100% Natural Skincare platfo
   - **UPI App Intent (`upi://pay`)** + UTR reference submission
   - **Cash / UPI on Delivery (COD)**
   - **WhatsApp Direct Order Confirmation**
-- **Multi-Role Portals**: Universal Sign-In (`AuthScreen`) and role-aware portals for `Customer`, `Dealer`, `Promoter`, `Producer`, `Delivery Partner`, `Media Manager`, and `Admin`.
+- **RBAC Role-Aware Access**: Standard Sign-In (`AuthScreen`) unlocks the user's exact permissions automatically upon login (`Orders` for Customer, `Wholesale` for Dealer, `Affiliate` for Promoter, `Lab` for Producer, `Deliveries` for Delivery Partner, `Catalog` for Media Manager, `Admin` for Administrator).
 
 ## Environment Setup
 Edit `.env` (copied from `.env.example`):

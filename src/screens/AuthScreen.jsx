@@ -11,18 +11,18 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LogOut, Shield, UserCheck } from 'lucide-react-native';
-import { COLORS } from '../config/theme';
+import { COLORS, ROLES } from '../config/theme';
 import { useAuth } from '../context/AuthContext';
 
-const DEMO_ACCOUNTS = [
-  { label: 'Customer', email: 'customer@goodbee.com', password: 'customer' },
-  { label: 'Admin', email: 'admin@goodbee.com', password: 'admin' },
-  { label: 'Producer', email: 'producer@goodbee.com', password: 'producer' },
-  { label: 'Dealer', email: 'dealer@goodbee.com', password: 'dealer' },
-  { label: 'Promoter', email: 'promoter@goodbee.com', password: 'promoter' },
-  { label: 'Delivery', email: 'delivery@goodbee.com', password: 'goodbee123' },
-  { label: 'Media', email: 'media@goodbee.com', password: 'goodbee123' },
-];
+const ROLE_LABELS = {
+  [ROLES.CUSTOMER]: 'Patron Account',
+  [ROLES.ADMIN]: 'Administrator',
+  [ROLES.PRODUCER]: 'Producer & Lab',
+  [ROLES.DEALER]: 'Wholesale Dealer',
+  [ROLES.PROMOTER]: 'Brand Promoter',
+  [ROLES.DELIVERY_PARTNER]: 'Delivery Partner',
+  [ROLES.MEDIA_MANAGER]: 'Media Manager',
+};
 
 export default function AuthScreen({ navigation }) {
   const { user, login, register, logout } = useAuth();
@@ -34,6 +34,15 @@ export default function AuthScreen({ navigation }) {
   const [busy, setBusy] = useState(false);
 
   const handleSubmit = async () => {
+    if (!email.trim() || !password) {
+      Alert.alert('Missing Fields', 'Please enter your email and password.');
+      return;
+    }
+    if (mode === 'register' && !name.trim()) {
+      Alert.alert('Missing Name', 'Please enter your full name.');
+      return;
+    }
+
     setBusy(true);
     try {
       if (mode === 'login') {
@@ -46,24 +55,9 @@ export default function AuthScreen({ navigation }) {
           phone: phone.trim(),
         });
       }
-      navigation.navigate('Portals');
+      navigation.navigate('Shop');
     } catch (err) {
-      Alert.alert('Authentication Failed', err.message || 'Check credentials and API connection.');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleDemoLogin = async (account) => {
-    setBusy(true);
-    try {
-      await login(account.email, account.password);
-      navigation.navigate('Portals');
-    } catch (err) {
-      Alert.alert(
-        'Demo Sign-In Failed',
-        `${err.message}\n\nMake sure the Good Bee Express server is running.`
-      );
+      Alert.alert('Sign In Failed', err.message || 'Check your credentials and try again.');
     } finally {
       setBusy(false);
     }
@@ -77,20 +71,25 @@ export default function AuthScreen({ navigation }) {
             <UserCheck size={32} color={COLORS.goldDark} />
             <Text style={styles.profileName}>{user.name}</Text>
             <Text style={styles.profileEmail}>{user.email}</Text>
-            <View style={styles.rolePill}>
-              <Shield size={13} color={COLORS.ivory} />
-              <Text style={styles.rolePillText}>{user.role}</Text>
-            </View>
-            {user.loyaltyPoints !== undefined ? (
-              <Text style={styles.points}>Bee-Coin Balance: {user.loyaltyPoints} pts</Text>
+            {user.phone ? <Text style={styles.profilePhone}>{user.phone}</Text> : null}
+            {user.role !== ROLES.CUSTOMER ? (
+              <View style={styles.rolePill}>
+                <Shield size={13} color={COLORS.ivory} />
+                <Text style={styles.rolePillText}>{ROLE_LABELS[user.role] || user.role}</Text>
+              </View>
+            ) : null}
+            {user.role === ROLES.CUSTOMER ? (
+              <Text style={styles.points}>Bee-Coins: {user.loyaltyPoints || 0} pts</Text>
             ) : null}
           </View>
 
           <TouchableOpacity
             style={styles.primaryBtn}
-            onPress={() => navigation.navigate('Portals')}
+            onPress={() => navigation.navigate('Workspace')}
           >
-            <Text style={styles.primaryBtnText}>Open {user.role} Portal</Text>
+            <Text style={styles.primaryBtnText}>
+              {user.role === ROLES.CUSTOMER ? 'View My Orders & Rewards' : `Open ${ROLE_LABELS[user.role] || 'Workspace'}`}
+            </Text>
           </TouchableOpacity>
 
           <TouchableOpacity style={styles.logoutBtn} onPress={logout}>
@@ -105,8 +104,11 @@ export default function AuthScreen({ navigation }) {
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.eyebrow}>UNIVERSAL PORTAL ACCESS</Text>
-        <Text style={styles.title}>{mode === 'login' ? 'Sign In' : 'Create Patron Account'}</Text>
+        <Text style={styles.eyebrow}>GOOD BEE ACCOUNT</Text>
+        <Text style={styles.title}>{mode === 'login' ? 'Sign In' : 'Create Account'}</Text>
+        <Text style={styles.subtitle}>
+          Sign in with your Good Bee ID to access your orders, rewards, and account permissions.
+        </Text>
 
         <View style={styles.switchRow}>
           <TouchableOpacity
@@ -134,6 +136,7 @@ export default function AuthScreen({ navigation }) {
                 value={name}
                 onChangeText={setName}
                 placeholder="Aarav Sharma"
+                placeholderTextColor={COLORS.muted}
               />
               <Text style={styles.label}>Phone</Text>
               <TextInput
@@ -142,6 +145,7 @@ export default function AuthScreen({ navigation }) {
                 onChangeText={setPhone}
                 keyboardType="phone-pad"
                 placeholder="+91 9876543210"
+                placeholderTextColor={COLORS.muted}
               />
             </>
           ) : null}
@@ -153,7 +157,8 @@ export default function AuthScreen({ navigation }) {
             onChangeText={setEmail}
             autoCapitalize="none"
             keyboardType="email-address"
-            placeholder="customer@goodbee.com"
+            placeholder="you@example.com"
+            placeholderTextColor={COLORS.muted}
           />
 
           <Text style={styles.label}>Password</Text>
@@ -163,6 +168,7 @@ export default function AuthScreen({ navigation }) {
             onChangeText={setPassword}
             secureTextEntry
             placeholder="••••••••"
+            placeholderTextColor={COLORS.muted}
           />
 
           <TouchableOpacity style={styles.primaryBtn} onPress={handleSubmit} disabled={busy}>
@@ -175,22 +181,6 @@ export default function AuthScreen({ navigation }) {
             )}
           </TouchableOpacity>
         </View>
-
-        <View style={styles.card}>
-          <Text style={styles.demoTitle}>Quick Multi-Role Switcher (Dev / Demo)</Text>
-          <View style={styles.demoGrid}>
-            {DEMO_ACCOUNTS.map((acc) => (
-              <TouchableOpacity
-                key={acc.label}
-                style={styles.demoChip}
-                onPress={() => handleDemoLogin(acc)}
-                disabled={busy}
-              >
-                <Text style={styles.demoChipText}>{acc.label}</Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -201,6 +191,7 @@ const styles = StyleSheet.create({
   content: { padding: 16, paddingBottom: 32, gap: 14 },
   eyebrow: { fontSize: 10, fontWeight: '700', letterSpacing: 1.5, color: COLORS.goldDark },
   title: { fontSize: 24, fontWeight: '800', color: COLORS.charcoal },
+  subtitle: { fontSize: 13, color: COLORS.muted, lineHeight: 19 },
   switchRow: { flexDirection: 'row', backgroundColor: COLORS.cream, borderRadius: 12, padding: 4 },
   tab: { flex: 1, paddingVertical: 9, borderRadius: 9, alignItems: 'center' },
   tabActive: { backgroundColor: COLORS.charcoal },
@@ -231,17 +222,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   primaryBtnText: { color: COLORS.ivory, fontWeight: '800', fontSize: 14 },
-  demoTitle: { fontSize: 13, fontWeight: '800', color: COLORS.charcoal, marginBottom: 10 },
-  demoGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  demoChip: {
-    backgroundColor: COLORS.cream,
-    borderColor: COLORS.border,
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 999,
-  },
-  demoChipText: { fontSize: 12, fontWeight: '700', color: COLORS.charcoal },
   profileCard: {
     backgroundColor: COLORS.white,
     borderRadius: 18,
@@ -252,6 +232,7 @@ const styles = StyleSheet.create({
   },
   profileName: { fontSize: 20, fontWeight: '800', color: COLORS.charcoal, marginTop: 10 },
   profileEmail: { fontSize: 13, color: COLORS.muted, marginTop: 2 },
+  profilePhone: { fontSize: 12, color: COLORS.muted, marginTop: 2 },
   rolePill: {
     flexDirection: 'row',
     alignItems: 'center',
