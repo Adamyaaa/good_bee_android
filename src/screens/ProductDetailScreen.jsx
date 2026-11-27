@@ -11,7 +11,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ArrowLeft, MessageCircle, ShieldCheck, ShoppingBag } from 'lucide-react-native';
 import { COLORS } from '../config/theme';
-import { GoodBeeMobileApi, buildWhatsAppUrl, resolveImageUrl } from '../services/api';
+import { GoodBeeMobileApi, buildWhatsAppUrl, resolveImageSource } from '../services/api';
 import { useCart } from '../context/CartContext';
 
 export default function ProductDetailScreen({ route, navigation }) {
@@ -45,7 +45,7 @@ export default function ProductDetailScreen({ route, navigation }) {
       </View>
 
       <ScrollView contentContainerStyle={styles.content}>
-        <Image source={{ uri: resolveImageUrl(product.image) }} style={styles.heroImage} />
+        <Image source={resolveImageSource(product.image)} style={styles.heroImage} />
 
         <View style={styles.section}>
           <Text style={styles.category}>{product.category}</Text>

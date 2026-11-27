@@ -1,4 +1,5 @@
 import { ENV } from '../config/env';
+import { BRAND_MEDIA, LOCAL_MEDIA_MAP } from '../config/mediaAssets';
 
 async function request(path, { method = 'GET', body, token } = {}) {
   const headers = {
@@ -28,14 +29,21 @@ async function request(path, { method = 'GET', body, token } = {}) {
   return data;
 }
 
-export function resolveImageUrl(imagePath) {
+export function resolveImageSource(imagePath) {
   if (!imagePath) {
-    return 'https://images.unsplash.com/photo-1620916566398-39f1143ab7be?auto=format&fit=crop&w=800&q=80';
+    return BRAND_MEDIA.fallbackProduct;
+  }
+  const normalized = imagePath.startsWith('/') ? imagePath : `/${imagePath}`;
+  if (LOCAL_MEDIA_MAP[normalized]) {
+    return LOCAL_MEDIA_MAP[normalized];
   }
   if (imagePath.startsWith('http://') || imagePath.startsWith('https://')) {
-    return imagePath;
+    return { uri: imagePath };
   }
-  return `${ENV.API_BASE_URL}${imagePath.startsWith('/') ? '' : '/'}${imagePath}`;
+  if (normalized.startsWith('/images_ref/') || normalized.startsWith('/assets/')) {
+    return BRAND_MEDIA.fallbackProduct;
+  }
+  return { uri: `${ENV.API_BASE_URL}${normalized}` };
 }
 
 export function buildUpiIntentUrl({ orderId, amount, vpa = ENV.UPI_VPA, payeeName = ENV.PAYEE_NAME }) {

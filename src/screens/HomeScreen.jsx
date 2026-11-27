@@ -15,7 +15,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MessageCircle, Search, ShoppingBag, Sparkles } from 'lucide-react-native';
 import { COLORS, CONCERNS } from '../config/theme';
-import { GoodBeeMobileApi, buildWhatsAppUrl, resolveImageUrl } from '../services/api';
+import { BRAND_MEDIA } from '../config/mediaAssets';
+import { GoodBeeMobileApi, buildWhatsAppUrl, resolveImageSource } from '../services/api';
 import { useCart } from '../context/CartContext';
 
 export default function HomeScreen({ navigation }) {
@@ -63,7 +64,7 @@ export default function HomeScreen({ navigation }) {
       activeOpacity={0.88}
       onPress={() => navigation.navigate('ProductDetail', { product: item })}
     >
-      <Image source={{ uri: resolveImageUrl(item.image) }} style={styles.cardImage} />
+      <Image source={resolveImageSource(item.image)} style={styles.cardImage} />
       <View style={styles.cardBody}>
         {item.badge ? (
           <View style={styles.badge}>
@@ -98,9 +99,12 @@ export default function HomeScreen({ navigation }) {
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       <View style={styles.header}>
-        <View>
-          <Text style={styles.eyebrow}>100% NATURAL BOTANICALS</Text>
-          <Text style={styles.brandTitle}>GOOD BEE</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <Image source={BRAND_MEDIA.beeMarkGold} style={{ width: 32, height: 32, resizeMode: 'contain' }} />
+          <View>
+            <Text style={styles.eyebrow}>100% NATURAL BOTANICALS</Text>
+            <Text style={styles.brandTitle}>GOOD BEE</Text>
+          </View>
         </View>
         <TouchableOpacity style={styles.conciergeBtn} onPress={openWhatsAppConcierge}>
           <MessageCircle size={16} color={COLORS.ivory} />

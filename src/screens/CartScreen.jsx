@@ -12,7 +12,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Minus, Plus, ShoppingBag, Trash2 } from 'lucide-react-native';
 import { COLORS } from '../config/theme';
 import { useCart } from '../context/CartContext';
-import { resolveImageUrl } from '../services/api';
+import { resolveImageSource } from '../services/api';
 
 export default function CartScreen({ navigation }) {
   const {
@@ -53,7 +53,7 @@ export default function CartScreen({ navigation }) {
             contentContainerStyle={styles.list}
             renderItem={({ item }) => (
               <View style={styles.itemCard}>
-                <Image source={{ uri: resolveImageUrl(item.image) }} style={styles.thumb} />
+                <Image source={resolveImageSource(item.image)} style={styles.thumb} />
                 <View style={styles.itemInfo}>
                   <Text style={styles.itemTitle} numberOfLines={2}>
                     {item.title}
