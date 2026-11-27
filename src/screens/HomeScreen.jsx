@@ -1,0 +1,295 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  FlatList,
+  Image,
+  Linking,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { MessageCircle, Search, ShoppingBag, Sparkles } from 'lucide-react-native';
+import { COLORS, CONCERNS } from '../config/theme';
+import { GoodBeeMobileApi, buildWhatsAppUrl, resolveImageUrl } from '../services/api';
+import { useCart } from '../context/CartContext';
+
+export default function HomeScreen({ navigation }) {
+  const { addToCart } = useCart();
+  const [products, setProducts] = useState([]);
+  const [selectedConcern, setSelectedConcern] = useState('All');
+  const [search, setSearch] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState('');
+
+  const loadProducts = useCallback(async (concern = selectedConcern, queryText = search) => {
+    setError('');
+    try {
+      const data = await GoodBeeMobileApi.getProducts({
+        concern: concern === 'All' ? undefined : concern,
+        search: queryText.trim() || undefined,
+      });
+      setProducts(data.products || []);
+    } catch (err) {
+      setError(err.message || 'Unable to reach Good Bee API.');
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, [selectedConcern, search]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      loadProducts(selectedConcern, search);
+    }, 220);
+    return () => clearTimeout(timer);
+  }, [selectedConcern, search, loadProducts]);
+
+  const openWhatsAppConcierge = () => {
+    const url = buildWhatsAppUrl(
+      'Hello Good Bee Concierge, I would like guidance on pure botanical skincare.'
+    );
+    Linking.openURL(url).catch(() => {});
+  };
+
+  const renderProduct = ({ item }) => (
+    <TouchableOpacity
+      style={styles.card}
+      activeOpacity={0.88}
+      onPress={() => navigation.navigate('ProductDetail', { product: item })}
+    >
+      <Image source={{ uri: resolveImageUrl(item.image) }} style={styles.cardImage} />
+      <View style={styles.cardBody}>
+        {item.badge ? (
+          <View style={styles.badge}>
+            <Text style={styles.badgeText}>{item.badge}</Text>
+          </View>
+        ) : null}
+        <Text style={styles.cardCategory}>{item.category}</Text>
+        <Text style={styles.cardTitle} numberOfLines={2}>
+          {item.title}
+        </Text>
+        <Text style={styles.cardVolume}>{item.volume}</Text>
+        <View style={styles.cardFooter}>
+          <View>
+            <Text style={styles.price}>₹{Number(item.price).toLocaleString('en-IN')}</Text>
+            {item.mrp && item.mrp > item.price ? (
+              <Text style={styles.mrp}>₹{Number(item.mrp).toLocaleString('en-IN')}</Text>
+            ) : null}
+          </View>
+          <TouchableOpacity
+            style={styles.addBtn}
+            onPress={() => addToCart(item, 1)}
+            activeOpacity={0.8}
+          >
+            <ShoppingBag size={14} color={COLORS.ivory} />
+            <Text style={styles.addBtnText}>Add</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    </TouchableOpacity>
+  );
+
+  return (
+    <SafeAreaView style={styles.safeArea} edges={['top']}>
+      <View style={styles.header}>
+        <View>
+          <Text style={styles.eyebrow}>100% NATURAL BOTANICALS</Text>
+          <Text style={styles.brandTitle}>GOOD BEE</Text>
+        </View>
+        <TouchableOpacity style={styles.conciergeBtn} onPress={openWhatsAppConcierge}>
+          <MessageCircle size={16} color={COLORS.ivory} />
+          <Text style={styles.conciergeText}>Concierge</Text>
+        </TouchableOpacity>
+      </View>
+
+      <View style={styles.searchWrap}>
+        <Search size={18} color={COLORS.muted} />
+        <TextInput
+          style={styles.searchInput}
+          placeholder="Search oils, serums, botanical actives..."
+          placeholderTextColor={COLORS.muted}
+          value={search}
+          onChangeText={setSearch}
+          returnKeyType="search"
+        />
+      </View>
+
+      <View style={styles.concernsWrap}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.concernsRow}>
+          {CONCERNS.map((concern) => {
+            const active = selectedConcern === concern;
+            return (
+              <TouchableOpacity
+                key={concern}
+                style={[styles.chip, active && styles.chipActive]}
+                onPress={() => setSelectedConcern(concern)}
+              >
+                <Text style={[styles.chipText, active && styles.chipTextActive]}>{concern}</Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+      </View>
+
+      {loading ? (
+        <View style={styles.center}>
+          <ActivityIndicator size="large" color={COLORS.goldDark} />
+          <Text style={styles.helperText}>Loading pure formulations...</Text>
+        </View>
+      ) : error ? (
+        <View style={styles.center}>
+          <Sparkles size={28} color={COLORS.goldDark} />
+          <Text style={styles.errorTitle}>API Connection Needed</Text>
+          <Text style={styles.errorText}>{error}</Text>
+          <Text style={styles.helperText}>
+            Make sure the Express server is running on port 5000 (`cd server && npm start`).
+          </Text>
+          <TouchableOpacity
+            style={styles.retryBtn}
+            onPress={() => {
+              setLoading(true);
+              loadProducts();
+            }}
+          >
+            <Text style={styles.retryText}>Retry Connection</Text>
+          </TouchableOpacity>
+        </View>
+      ) : (
+        <FlatList
+          data={products}
+          keyExtractor={(item) => item.id}
+          renderItem={renderProduct}
+          numColumns={2}
+          columnWrapperStyle={styles.row}
+          contentContainerStyle={styles.listContent}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={() => {
+                setRefreshing(true);
+                loadProducts();
+              }}
+              tintColor={COLORS.goldDark}
+            />
+          }
+          ListEmptyComponent={
+            <View style={styles.center}>
+              <Text style={styles.helperText}>No products match this concern or search.</Text>
+            </View>
+          }
+        />
+      )}
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safeArea: { flex: 1, backgroundColor: COLORS.ivory },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 12,
+  },
+  eyebrow: { fontSize: 10, letterSpacing: 1.8, color: COLORS.goldDark, fontWeight: '700' },
+  brandTitle: { fontSize: 24, fontWeight: '800', color: COLORS.charcoal, letterSpacing: 1 },
+  conciergeBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: COLORS.sage,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 999,
+  },
+  conciergeText: { color: COLORS.ivory, fontSize: 12, fontWeight: '600' },
+  searchWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.cream,
+    marginHorizontal: 16,
+    paddingHorizontal: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    height: 44,
+    gap: 8,
+  },
+  searchInput: { flex: 1, color: COLORS.charcoal, fontSize: 14 },
+  concernsWrap: { marginTop: 12, marginBottom: 4 },
+  concernsRow: { paddingHorizontal: 16, gap: 8 },
+  chip: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 999,
+    backgroundColor: COLORS.cream,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  chipActive: { backgroundColor: COLORS.charcoal, borderColor: COLORS.charcoal },
+  chipText: { fontSize: 12, color: COLORS.charcoal, fontWeight: '600' },
+  chipTextActive: { color: COLORS.ivory },
+  listContent: { padding: 12, paddingBottom: 28 },
+  row: { justifyContent: 'space-between', gap: 12 },
+  card: {
+    flex: 1,
+    backgroundColor: COLORS.white,
+    borderRadius: 18,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    overflow: 'hidden',
+  },
+  cardImage: { width: '100%', height: 145, backgroundColor: COLORS.cream },
+  cardBody: { padding: 12, flex: 1, justifyContent: 'space-between' },
+  badge: {
+    alignSelf: 'flex-start',
+    backgroundColor: COLORS.goldLight,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+    marginBottom: 6,
+  },
+  badgeText: { fontSize: 10, fontWeight: '700', color: COLORS.charcoal },
+  cardCategory: { fontSize: 10, color: COLORS.goldDark, fontWeight: '700', textTransform: 'uppercase' },
+  cardTitle: { fontSize: 14, fontWeight: '700', color: COLORS.charcoal, marginTop: 3 },
+  cardVolume: { fontSize: 11, color: COLORS.muted, marginTop: 4 },
+  cardFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 10,
+  },
+  price: { fontSize: 15, fontWeight: '800', color: COLORS.charcoal },
+  mrp: { fontSize: 11, color: COLORS.muted, textDecorationLine: 'line-through' },
+  addBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: COLORS.charcoal,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 10,
+  },
+  addBtnText: { color: COLORS.ivory, fontSize: 12, fontWeight: '700' },
+  center: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 28 },
+  errorTitle: { fontSize: 17, fontWeight: '700', color: COLORS.charcoal, marginTop: 10 },
+  errorText: { fontSize: 13, color: COLORS.danger, textAlign: 'center', marginTop: 6 },
+  helperText: { fontSize: 12, color: COLORS.muted, textAlign: 'center', marginTop: 8 },
+  retryBtn: {
+    marginTop: 16,
+    backgroundColor: COLORS.charcoal,
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderRadius: 12,
+  },
+  retryText: { color: COLORS.ivory, fontWeight: '700', fontSize: 13 },
+});

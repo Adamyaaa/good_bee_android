@@ -1,17 +1,23 @@
 {
   "expo": {
-    "name": "good_bee_android",
-    "slug": "good_bee_android",
+    "name": "Good Bee",
+    "slug": "good-bee-android",
+    "scheme": "goodbee",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
+    "splash": {
+      "backgroundColor": "#FAF7F2"
+    },
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.goodbee.skincare"
     },
     "android": {
+      "package": "com.goodbee.skincare",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#FAF7F2",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
