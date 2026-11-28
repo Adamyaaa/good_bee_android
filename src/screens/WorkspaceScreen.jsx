@@ -77,7 +77,13 @@ export default function WorkspaceScreen() {
         const res = await GoodBeeMobileApi.getMediaProducts(token);
         setData({ products: res.products || [] });
       } else {
-        setData({ loyaltyPoints: user.loyaltyPoints || 0 });
+        const myOrdersRes = await GoodBeeMobileApi.getMyOrders(token);
+        const orders = myOrdersRes.orders || [];
+        const earnedPoints = orders.reduce((sum, ord) => sum + Math.floor((Number(ord.total) || 0) / 20), 0);
+        setData({
+          orders,
+          loyaltyPoints: orders.length > 0 ? earnedPoints : (user.loyaltyPoints || 0),
+        });
       }
     } catch (err) {
       setError(err.message || 'Unable to load workspace data.');
@@ -94,7 +100,7 @@ export default function WorkspaceScreen() {
   const handleTrackOrder = async () => {
     if (!trackId.trim()) return;
     try {
-      const res = await GoodBeeMobileApi.getOrder(trackId.trim());
+      const res = await GoodBeeMobileApi.trackOrder(trackId.trim());
       setTrackedOrder(res.order);
     } catch (err) {
       Alert.alert('Order Lookup', err.message);
@@ -161,14 +167,14 @@ export default function WorkspaceScreen() {
           <>
             <View style={styles.card}>
               <Text style={styles.cardTitle}>Bee-Coin Balance</Text>
-              <Text style={styles.metric}>{user?.loyaltyPoints || 0} Points</Text>
-              <Text style={styles.muted}>Earn 1 Bee-Coin per ₹20 spent on Good Bee orders.</Text>
+              <Text style={styles.metric}>{data?.loyaltyPoints ?? user?.loyaltyPoints ?? 0} Points</Text>
+              <Text style={styles.muted}>Earn 1 Bee-Coin per ₹20 spent across Web & Mobile orders.</Text>
             </View>
             <View style={styles.card}>
-              <Text style={styles.cardTitle}>Track Your Order</Text>
+              <Text style={styles.cardTitle}>Track Any Order</Text>
               <TextInput
                 style={styles.input}
-                placeholder="Order ID (e.g. GB-ORD-123456)"
+                placeholder="Order ID (e.g. GB-ORD-90821) or Mobile"
                 placeholderTextColor={COLORS.muted}
                 value={trackId}
                 onChangeText={setTrackId}
@@ -185,6 +191,26 @@ export default function WorkspaceScreen() {
                   </Text>
                 </View>
               ) : null}
+            </View>
+            <View style={styles.card}>
+              <Text style={styles.cardTitle}>My Synced Orders ({data?.orders?.length || 0})</Text>
+              {!data?.orders?.length ? (
+                <Text style={styles.muted}>No orders found for your account yet.</Text>
+              ) : (
+                data.orders.map((ord) => (
+                  <View key={ord.id} style={styles.subCard}>
+                    <Text style={styles.subTitle}>
+                      #{ord.id} • ₹{Number(ord.total || 0).toLocaleString('en-IN')}
+                    </Text>
+                    <Text style={styles.muted}>
+                      Status: {ord.orderStatus || ord.status} • Payment: {ord.paymentStatus}
+                    </Text>
+                    <Text style={styles.muted}>
+                      {(ord.items || []).map((it) => `${it.title} x${it.quantity}`).join(', ')}
+                    </Text>
+                  </View>
+                ))
+              )}
             </View>
           </>
         ) : role === ROLES.DEALER && data ? (

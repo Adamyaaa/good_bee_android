@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -13,13 +13,14 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ArrowLeft, CheckCircle2, MessageCircle, Smartphone, Truck } from 'lucide-react-native';
 import { COLORS } from '../config/theme';
+import { ENV } from '../config/env';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { GoodBeeMobileApi, buildUpiIntentUrl, buildWhatsAppUrl } from '../services/api';
 
 const PAYMENT_MODES = [
   { id: 'DYNAMIC_UPI_QR', label: 'UPI App Intent (GPay / PhonePe / Paytm)' },
-  { id: 'COD', label: 'Cash / UPI on Delivery (COD)' },
+  { id: 'CASH_ON_DELIVERY', label: 'Cash / UPI on Delivery (COD)' },
   { id: 'WHATSAPP_ORDER', label: 'Confirm Order on WhatsApp' },
 ];
 
@@ -40,6 +41,13 @@ export default function CheckoutScreen({ navigation }) {
   const [createdOrder, setCreatedOrder] = useState(null);
   const [upiRef, setUpiRef] = useState('');
   const [verifying, setVerifying] = useState(false);
+  const [publicConfig, setPublicConfig] = useState(null);
+
+  useEffect(() => {
+    GoodBeeMobileApi.getPublicConfig()
+      .then((cfg) => setPublicConfig(cfg))
+      .catch(() => {});
+  }, []);
 
   const handlePlaceOrder = async () => {
     if (!name.trim() || !phone.trim() || !street.trim() || !pincode.trim()) {
@@ -76,7 +84,8 @@ export default function CheckoutScreen({ navigation }) {
 
       if (paymentMethod === 'WHATSAPP_ORDER') {
         const msg = `Hello Good Bee! I placed order ${data.order.id} for ₹${data.order.total}. Name: ${name}, Phone: ${phone}, Address: ${street}, ${city} ${pincode}.`;
-        Linking.openURL(buildWhatsAppUrl(msg)).catch(() => {});
+        const waPhone = publicConfig?.whatsapp?.phoneNumber || ENV.WHATSAPP_NUMBER;
+        Linking.openURL(buildWhatsAppUrl(msg, waPhone)).catch(() => {});
       }
     } catch (err) {
       Alert.alert('Order Failed', err.message || 'Could not create order.');
@@ -92,6 +101,8 @@ export default function CheckoutScreen({ navigation }) {
       buildUpiIntentUrl({
         orderId: createdOrder.order.id,
         amount: createdOrder.order.total,
+        vpa: publicConfig?.payment?.upiVpa || ENV.UPI_VPA,
+        payeeName: publicConfig?.payment?.payeeName || ENV.PAYEE_NAME,
       });
 
     Linking.openURL(upiUrl).catch(() => {

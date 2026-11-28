@@ -1,10 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import {
+  Alert,
   Image,
   Linking,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
@@ -12,18 +14,79 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ArrowLeft, MessageCircle, ShieldCheck, ShoppingBag } from 'lucide-react-native';
 import { COLORS } from '../config/theme';
 import { GoodBeeMobileApi, buildWhatsAppUrl, resolveImageSource } from '../services/api';
+import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 
 export default function ProductDetailScreen({ route, navigation }) {
   const { product } = route.params;
+  const { token, user } = useAuth();
   const { addToCart } = useCart();
   const [reviews, setReviews] = useState([]);
+  const [canReview, setCanReview] = useState(false);
+  const [showReviewBox, setShowReviewBox] = useState(false);
+  const [rating, setRating] = useState(5);
+  const [headline, setHeadline] = useState('');
+  const [comment, setComment] = useState('');
+  const [submittingReview, setSubmittingReview] = useState(false);
 
   useEffect(() => {
     GoodBeeMobileApi.getProductReviews(product.id)
       .then((res) => setReviews(res.reviews || []))
       .catch(() => {});
   }, [product.id]);
+
+  useEffect(() => {
+    if (!token || !product?.id) {
+      setCanReview(false);
+      return;
+    }
+    GoodBeeMobileApi.getMyOrders(token)
+      .then((res) => {
+        const bought = (res.orders || []).some(
+          (o) =>
+            Array.isArray(o.items) &&
+            o.items.some(
+              (it) =>
+                it.productId === product.id ||
+                it.id === product.id ||
+                it.title?.toLowerCase() === product.title?.toLowerCase()
+            )
+        );
+        setCanReview(bought);
+      })
+      .catch(() => setCanReview(false));
+  }, [token, product?.id, product?.title]);
+
+  const handleSubmitReview = async () => {
+    if (!headline.trim() || !comment.trim()) {
+      Alert.alert('Review Required', 'Please enter a headline and your feedback.');
+      return;
+    }
+    setSubmittingReview(true);
+    try {
+      const res = await GoodBeeMobileApi.submitProductReview(
+        product.id,
+        {
+          rating,
+          headline: headline.trim(),
+          comment: comment.trim(),
+          authorCity: user?.city || 'Verified Buyer',
+        },
+        token
+      );
+      if (res.review) {
+        setReviews((prev) => [res.review, ...prev]);
+      }
+      setHeadline('');
+      setComment('');
+      setShowReviewBox(false);
+      Alert.alert('Thank you!', 'Your verified review has been published.');
+    } catch (err) {
+      Alert.alert('Review Not Published', err.message || 'Unable to submit review.');
+    } finally {
+      setSubmittingReview(false);
+    }
+  };
 
   const handleAskActive = () => {
     const url = buildWhatsAppUrl(
@@ -105,7 +168,63 @@ export default function ProductDetailScreen({ route, navigation }) {
           </TouchableOpacity>
 
           <View style={styles.reviewsSection}>
-            <Text style={styles.boxTitle}>Patron Reviews ({reviews.length})</Text>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <Text style={styles.boxTitle}>Patron Reviews ({reviews.length})</Text>
+              {canReview ? (
+                <TouchableOpacity onPress={() => setShowReviewBox((v) => !v)}>
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: COLORS.goldDark }}>
+                    {showReviewBox ? 'Cancel' : '+ Write Review'}
+                  </Text>
+                </TouchableOpacity>
+              ) : null}
+            </View>
+            {showReviewBox ? (
+              <View style={styles.reviewCard}>
+                <Text style={styles.reviewAuthor}>Rating: {rating}★</Text>
+                <View style={{ flexDirection: 'row', gap: 6, marginVertical: 6 }}>
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <TouchableOpacity
+                      key={star}
+                      onPress={() => setRating(star)}
+                      style={{
+                        paddingHorizontal: 10,
+                        paddingVertical: 4,
+                        borderRadius: 8,
+                        backgroundColor: rating >= star ? COLORS.charcoal : COLORS.cream,
+                      }}
+                    >
+                      <Text style={{ color: rating >= star ? COLORS.ivory : COLORS.charcoal, fontWeight: '700' }}>
+                        {star}★
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+                <TextInput
+                  style={styles.reviewInput}
+                  placeholder="Headline"
+                  placeholderTextColor={COLORS.muted}
+                  value={headline}
+                  onChangeText={setHeadline}
+                />
+                <TextInput
+                  style={[styles.reviewInput, { minHeight: 68, textAlignVertical: 'top' }]}
+                  placeholder="Share your experience..."
+                  placeholderTextColor={COLORS.muted}
+                  multiline
+                  value={comment}
+                  onChangeText={setComment}
+                />
+                <TouchableOpacity
+                  style={styles.submitReviewBtn}
+                  onPress={handleSubmitReview}
+                  disabled={submittingReview}
+                >
+                  <Text style={styles.submitReviewText}>
+                    {submittingReview ? 'Submitting...' : 'Publish Verified Review'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            ) : null}
             {reviews.length === 0 ? (
               <Text style={styles.mutedText}>No reviews submitted for this batch yet.</Text>
             ) : (
@@ -114,6 +233,7 @@ export default function ProductDetailScreen({ route, navigation }) {
                   <Text style={styles.reviewAuthor}>
                     {rev.authorName || rev.userName || 'Verified Patron'} • {rev.rating || 5}★
                   </Text>
+                  {rev.headline ? <Text style={styles.reviewHeadline}>{rev.headline}</Text> : null}
                   <Text style={styles.reviewBody}>{rev.comment || rev.text}</Text>
                 </View>
               ))
@@ -216,7 +336,27 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   reviewAuthor: { fontSize: 12, fontWeight: '700', color: COLORS.charcoal },
+  reviewHeadline: { fontSize: 12, fontWeight: '700', color: COLORS.goldDark, marginTop: 3 },
   reviewBody: { fontSize: 12, color: COLORS.charcoalSoft, marginTop: 4 },
+  reviewInput: {
+    backgroundColor: COLORS.cream,
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    color: COLORS.charcoal,
+    marginTop: 8,
+    fontSize: 13,
+  },
+  submitReviewBtn: {
+    marginTop: 10,
+    backgroundColor: COLORS.charcoal,
+    paddingVertical: 10,
+    borderRadius: 10,
+    alignItems: 'center',
+  },
+  submitReviewText: { color: COLORS.ivory, fontSize: 12, fontWeight: '700' },
   bottomBar: {
     position: 'absolute',
     left: 0,

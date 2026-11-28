@@ -1,6 +1,8 @@
 import { ENV } from '../config/env';
 import { BRAND_MEDIA, LOCAL_MEDIA_MAP } from '../config/mediaAssets';
 
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
 async function request(path, { method = 'GET', body, token } = {}) {
   const headers = {
     Accept: 'application/json',
@@ -8,11 +10,34 @@ async function request(path, { method = 'GET', body, token } = {}) {
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
   };
 
-  const response = await fetch(`${ENV.API_BASE_URL}${path}`, {
-    method,
-    headers,
-    body: body ? JSON.stringify(body) : undefined,
-  });
+  const retryDelays = [1500, 3000, 5000];
+  let response = null;
+  let lastError = null;
+
+  for (let attempt = 0; attempt <= retryDelays.length; attempt++) {
+    try {
+      response = await fetch(`${ENV.API_BASE_URL}${path}`, {
+        method,
+        headers,
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      if (![502, 503, 504].includes(response.status) || attempt === retryDelays.length) {
+        break;
+      }
+    } catch (err) {
+      lastError = err;
+      if (attempt === retryDelays.length) {
+        throw new Error(
+          `Unable to reach Good Bee server (${ENV.API_BASE_URL}). ${err.message || ''}`.trim()
+        );
+      }
+    }
+    await sleep(retryDelays[attempt]);
+  }
+
+  if (!response) {
+    throw lastError || new Error(`Unable to reach Good Bee server (${ENV.API_BASE_URL})`);
+  }
 
   const text = await response.text();
   let data = {};
@@ -23,7 +48,9 @@ async function request(path, { method = 'GET', body, token } = {}) {
   }
 
   if (!response.ok) {
-    throw new Error(data.error || data.message || `Request failed (${response.status})`);
+    const err = new Error(data.error || data.message || `Request failed (${response.status})`);
+    err.status = response.status;
+    throw err;
   }
 
   return data;
@@ -33,15 +60,12 @@ export function resolveImageSource(imagePath) {
   if (!imagePath) {
     return BRAND_MEDIA.fallbackProduct;
   }
-  const normalized = imagePath.startsWith('/') ? imagePath : `/${imagePath}`;
-  if (LOCAL_MEDIA_MAP[normalized]) {
-    return LOCAL_MEDIA_MAP[normalized];
-  }
   if (imagePath.startsWith('http://') || imagePath.startsWith('https://')) {
     return { uri: imagePath };
   }
-  if (normalized.startsWith('/images_ref/') || normalized.startsWith('/assets/')) {
-    return BRAND_MEDIA.fallbackProduct;
+  const normalized = imagePath.startsWith('/') ? imagePath : `/${imagePath}`;
+  if (LOCAL_MEDIA_MAP[normalized]) {
+    return LOCAL_MEDIA_MAP[normalized];
   }
   return { uri: `${ENV.API_BASE_URL}${normalized}` };
 }
@@ -91,6 +115,8 @@ export const GoodBeeMobileApi = {
   // Orders & Stage 1 No-Gateway Checkout (UPI Intent / COD / WhatsApp)
   createOrder: (payload, token) =>
     request('/api/v1/orders', { method: 'POST', body: payload, token }),
+  getMyOrders: (token) => request('/api/v1/orders/my', { token }),
+  trackOrder: (q) => request(`/api/v1/orders/track?q=${encodeURIComponent(q)}`),
   getOrder: (orderId) => request(`/api/v1/orders/${encodeURIComponent(orderId)}`),
   verifyOrderQr: (orderId, upiRef) =>
     request(`/api/v1/orders/${encodeURIComponent(orderId)}/verify-qr`, {
@@ -101,6 +127,8 @@ export const GoodBeeMobileApi = {
   // Dealer Portal
   getDealerCatalog: (token) => request('/api/v1/dealer/catalog', { token }),
   getDealerOrders: (token) => request('/api/v1/dealer/orders', { token }),
+  createDealerOrder: (payload, token) =>
+    request('/api/v1/dealer/orders', { method: 'POST', body: payload, token }),
 
   // Promoter Portal
   getPromoterStats: (token) => request('/api/v1/promoter/stats', { token }),

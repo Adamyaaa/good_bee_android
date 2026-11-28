@@ -77,7 +77,7 @@ export function CartProvider({ children }) {
     const itemCount = items.reduce((sum, item) => sum + item.quantity, 0);
     const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
     const discount = promoterCode.trim() ? Math.round(subtotal * 0.1) : 0;
-    const shipping = subtotal === 0 || subtotal > 999 ? 0 : 99;
+    const shipping = subtotal === 0 || subtotal >= 999 ? 0 : 99;
     const total = Math.max(0, subtotal - discount + shipping);
     return { itemCount, subtotal, discount, shipping, total };
   }, [items, promoterCode]);

@@ -16,6 +16,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { MessageCircle, Search, ShoppingBag, Sparkles } from 'lucide-react-native';
 import { COLORS, CONCERNS } from '../config/theme';
 import { BRAND_MEDIA } from '../config/mediaAssets';
+import { ENV } from '../config/env';
 import { GoodBeeMobileApi, buildWhatsAppUrl, resolveImageSource } from '../services/api';
 import { useCart } from '../context/CartContext';
 
@@ -27,6 +28,13 @@ export default function HomeScreen({ navigation }) {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
+  const [publicConfig, setPublicConfig] = useState(null);
+
+  useEffect(() => {
+    GoodBeeMobileApi.getPublicConfig()
+      .then((cfg) => setPublicConfig(cfg))
+      .catch(() => {});
+  }, []);
 
   const loadProducts = useCallback(async (concern = selectedConcern, queryText = search) => {
     setError('');
@@ -52,9 +60,12 @@ export default function HomeScreen({ navigation }) {
   }, [selectedConcern, search, loadProducts]);
 
   const openWhatsAppConcierge = () => {
-    const url = buildWhatsAppUrl(
-      'Hello Good Bee Concierge, I would like guidance on pure botanical skincare.'
-    );
+    const url =
+      publicConfig?.whatsapp?.conciergeUrl ||
+      buildWhatsAppUrl(
+        'Hello Good Bee Concierge, I would like guidance on pure botanical skincare.',
+        publicConfig?.whatsapp?.phoneNumber || ENV.WHATSAPP_NUMBER
+      );
     Linking.openURL(url).catch(() => {});
   };
 
@@ -149,10 +160,10 @@ export default function HomeScreen({ navigation }) {
       ) : error ? (
         <View style={styles.center}>
           <Sparkles size={28} color={COLORS.goldDark} />
-          <Text style={styles.errorTitle}>API Connection Needed</Text>
+          <Text style={styles.errorTitle}>Unable to Reach Good Bee Server</Text>
           <Text style={styles.errorText}>{error}</Text>
           <Text style={styles.helperText}>
-            Make sure the Express server is running on port 5000 (`cd server && npm start`).
+            The cloud server ({ENV.API_BASE_URL}) may be waking up from sleep. Wait a moment and tap Retry.
           </Text>
           <TouchableOpacity
             style={styles.retryBtn}

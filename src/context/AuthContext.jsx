@@ -24,6 +24,22 @@ export function AuthProvider({ children }) {
         if (savedToken && savedUser) {
           setToken(savedToken);
           setUser(JSON.parse(savedUser));
+          try {
+            const me = await GoodBeeMobileApi.getMe(savedToken);
+            if (mounted && me?.user) {
+              setUser(me.user);
+              await AsyncStorage.setItem(USER_KEY, JSON.stringify(me.user));
+            }
+          } catch (err) {
+            if (mounted && err?.status === 401) {
+              setToken(null);
+              setUser(null);
+              await Promise.all([
+                AsyncStorage.removeItem(TOKEN_KEY),
+                AsyncStorage.removeItem(USER_KEY),
+              ]);
+            }
+          }
         }
       } catch {
         // Ignore corrupt local auth state

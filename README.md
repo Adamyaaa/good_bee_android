@@ -1,28 +1,21 @@
 # Good Bee Android App (React Native / Expo)
 
-Native mobile companion repository for the Good Bee 100% Natural Skincare platform, built with **React Native (Expo SDK 58)** and connected to the Express `/api/v1/*` backend.
+Native mobile companion repository for the Good Bee 100% Natural Skincare platform, built with **React Native (Expo)** and synced with the deployed Good Bee Express + PostgreSQL backend (`/api/v1/*`) shared with the web storefront.
 
-## Stage 1 Scope Included
-- **Storefront**: Botanical catalog, concern filtering, keyword search, formulation detail view, reviews, and WhatsApp Concierge deep links.
-- **Bag & Stage 1 Checkout (No Payment Gateway)**:
-  - **UPI App Intent (`upi://pay`)** + UTR reference submission
-  - **Cash / UPI on Delivery (COD)**
-  - **WhatsApp Direct Order Confirmation**
-- **RBAC Role-Aware Access**: Standard Sign-In (`AuthScreen`) unlocks the user's exact permissions automatically upon login (`Orders` for Customer, `Wholesale` for Dealer, `Affiliate` for Promoter, `Lab` for Producer, `Deliveries` for Delivery Partner, `Catalog` for Media Manager, `Admin` for Administrator).
+## Synced Cloud Architecture (Website + Android App)
+- **No standalone/local-only server required:** Defaults to the deployed cloud API (`https://goodbee-api.onrender.com`, overridable via `EXPO_PUBLIC_API_URL`) with automatic free-tier cold-start retry (`502`/`503`/`504`).
+- **Shared PostgreSQL Database:** Users, RBAC roles, products, inventory, reviews, orders, dealer wholesale orders, producer submissions, and delivery status stay synchronized across the website (`good_bee`) and Android APK (`good_bee_android`).
+- **Dynamic Store Config & Media:** Loads live WhatsApp Concierge and UPI VPA settings from `/api/v1/config/public`, and resolves server-hosted `/images_ref/*` and `/assets/*` images dynamically when added from Admin/Media portals.
 
-## Environment Setup
-Edit `.env` (copied from `.env.example`):
+## Building an Installable APK (EAS Build)
+`eas.json` is preconfigured with a `preview` profile that outputs an installable `.apk`:
+```bash
+npx eas-cli@latest build --platform android --profile preview
+```
+Update `EXPO_PUBLIC_API_URL` in `eas.json` (and `.env` for local runs) if your Render service URL differs from `https://goodbee-api.onrender.com`.
+
+## Local Development Overrides
+Create `.env` from `.env.example` only if testing against a local server:
 - **Android Emulator**: `EXPO_PUBLIC_API_URL=http://10.0.2.2:5000`
 - **Physical Android Phone (same Wi-Fi)**: `EXPO_PUBLIC_API_URL=http://<YOUR_PC_LAN_IP>:5000`
-- **Production Backend**: `EXPO_PUBLIC_API_URL=https://your-goodbee-api.onrender.com`
-
-## Running Locally
-1. Start the Good Bee backend server in `C:\good_bee\server`:
-   ```bash
-   npm start
-   ```
-2. Start Expo in `C:\good_bee_android`:
-   ```bash
-   npm run android
-   ```
-   Or scan the QR code with **Expo Go** after running `npm start`.
+- **Production Cloud Backend**: `EXPO_PUBLIC_API_URL=https://goodbee-api.onrender.com`
