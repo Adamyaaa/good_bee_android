@@ -35,4 +35,39 @@ export const CONCERNS = [
   'Acne & Blemishes',
   'Dryness & Moisture Deficit',
   'Under-Eye & Fatigue',
+  'Hair Fall & Scalp',
+];
+
+export const CATEGORIES = [
+  'All',
+  'Pure Essential Oils',
+  'Cold Processed Soaps',
+  'Lip & Facial Care',
+  'Botanical Mists',
+  'Hair & Wellness',
+];
+
+export const SORT_OPTIONS = [
+  { id: '', label: 'Featured' },
+  { id: 'price_asc', label: 'Price: Low-High' },
+  { id: 'price_desc', label: 'Price: High-Low' },
+  { id: 'rating', label: 'Top Rated' },
+];
+
+export const ORDER_STATUS_LIST = [
+  'PENDING_PAYMENT',
+  'PAYMENT_VERIFIED',
+  'PROCESSING',
+  'SHIPPED',
+  'DISPATCHED',
+  'DELIVERED',
+  'CANCELLED',
+];
+
+export const DELIVERY_FAILURE_REASONS = [
+  'Customer Unavailable',
+  'Incorrect / Incomplete Address',
+  'Customer Refused Package',
+  'Phone Unreachable',
+  'Building Entry Restricted',
 ];

@@ -19,6 +19,8 @@ export default function CartScreen({ navigation }) {
     items,
     promoterCode,
     setPromoterCode,
+    coupons,
+    promoNotice,
     updateQuantity,
     removeFromCart,
     subtotal,
@@ -87,15 +89,63 @@ export default function CartScreen({ navigation }) {
             )}
             ListFooterComponent={
               <View style={styles.summaryCard}>
-                <Text style={styles.summaryLabel}>Promoter / Referral Code (10% Off)</Text>
+                <Text style={styles.summaryLabel}>Coupon or Promoter Code</Text>
                 <TextInput
                   style={styles.promoInput}
-                  placeholder="e.g. ELENA10"
+                  placeholder="e.g. BOTANICAL10, PUREBEE15, ELENA10"
                   placeholderTextColor={COLORS.muted}
                   autoCapitalize="characters"
                   value={promoterCode}
                   onChangeText={setPromoterCode}
                 />
+                {Array.isArray(coupons) && coupons.filter((c) => c.active).length > 0 ? (
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
+                    {coupons
+                      .filter((c) => c.active)
+                      .map((c) => (
+                        <TouchableOpacity
+                          key={c.code}
+                          onPress={() => setPromoterCode(c.code)}
+                          style={{
+                            paddingHorizontal: 10,
+                            paddingVertical: 5,
+                            borderRadius: 8,
+                            backgroundColor:
+                              promoterCode.trim().toUpperCase() === String(c.code).toUpperCase()
+                                ? COLORS.charcoal
+                                : COLORS.cream,
+                            borderWidth: 1,
+                            borderColor: COLORS.border,
+                          }}
+                        >
+                          <Text
+                            style={{
+                              fontSize: 11,
+                              fontWeight: '700',
+                              color:
+                                promoterCode.trim().toUpperCase() === String(c.code).toUpperCase()
+                                  ? COLORS.ivory
+                                  : COLORS.charcoal,
+                            }}
+                          >
+                            {c.code} ({c.discountPct}% off)
+                          </Text>
+                        </TouchableOpacity>
+                      ))}
+                  </View>
+                ) : null}
+                {promoNotice ? (
+                  <Text
+                    style={{
+                      fontSize: 11,
+                      fontWeight: '600',
+                      color: discount > 0 ? COLORS.success : COLORS.warning,
+                      marginBottom: 8,
+                    }}
+                  >
+                    {promoNotice}
+                  </Text>
+                ) : null}
 
                 <View style={styles.row}>
                   <Text style={styles.rowLabel}>Subtotal</Text>

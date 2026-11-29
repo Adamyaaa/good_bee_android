@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MessageCircle, Search, ShoppingBag, Sparkles } from 'lucide-react-native';
-import { COLORS, CONCERNS } from '../config/theme';
+import { CATEGORIES, COLORS, CONCERNS, SORT_OPTIONS } from '../config/theme';
 import { BRAND_MEDIA } from '../config/mediaAssets';
 import { ENV } from '../config/env';
 import { GoodBeeMobileApi, buildWhatsAppUrl, resolveImageSource } from '../services/api';
@@ -23,7 +23,9 @@ import { useCart } from '../context/CartContext';
 export default function HomeScreen({ navigation }) {
   const { addToCart } = useCart();
   const [products, setProducts] = useState([]);
+  const [selectedCategory, setSelectedCategory] = useState('All');
   const [selectedConcern, setSelectedConcern] = useState('All');
+  const [sortBy, setSortBy] = useState('');
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -36,28 +38,38 @@ export default function HomeScreen({ navigation }) {
       .catch(() => {});
   }, []);
 
-  const loadProducts = useCallback(async (concern = selectedConcern, queryText = search) => {
-    setError('');
-    try {
-      const data = await GoodBeeMobileApi.getProducts({
-        concern: concern === 'All' ? undefined : concern,
-        search: queryText.trim() || undefined,
-      });
-      setProducts(data.products || []);
-    } catch (err) {
-      setError(err.message || 'Unable to reach Good Bee API.');
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, [selectedConcern, search]);
+  const loadProducts = useCallback(
+    async (
+      category = selectedCategory,
+      concern = selectedConcern,
+      queryText = search,
+      sort = sortBy
+    ) => {
+      setError('');
+      try {
+        const data = await GoodBeeMobileApi.getProducts({
+          category: category === 'All' ? undefined : category,
+          concern: concern === 'All' ? undefined : concern,
+          search: queryText.trim() || undefined,
+          sort: sort || undefined,
+        });
+        setProducts(data.products || []);
+      } catch (err) {
+        setError(err.message || 'Unable to reach Good Bee API.');
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    },
+    [selectedCategory, selectedConcern, search, sortBy]
+  );
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      loadProducts(selectedConcern, search);
-    }, 220);
+      loadProducts(selectedCategory, selectedConcern, search, sortBy);
+    }, 200);
     return () => clearTimeout(timer);
-  }, [selectedConcern, search, loadProducts]);
+  }, [selectedCategory, selectedConcern, search, sortBy, loadProducts]);
 
   const openWhatsAppConcierge = () => {
     const url =
@@ -86,7 +98,10 @@ export default function HomeScreen({ navigation }) {
         <Text style={styles.cardTitle} numberOfLines={2}>
           {item.title}
         </Text>
-        <Text style={styles.cardVolume}>{item.volume}</Text>
+        <Text style={styles.cardVolume}>
+          {item.volume}
+          {item.stock !== undefined && item.stock <= 5 ? ` • Only ${item.stock} left` : ''}
+        </Text>
         <View style={styles.cardFooter}>
           <View>
             <Text style={styles.price}>₹{Number(item.price).toLocaleString('en-IN')}</Text>
@@ -109,6 +124,14 @@ export default function HomeScreen({ navigation }) {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
+      {publicConfig?.site?.announcement ? (
+        <View style={styles.announcementBar}>
+          <Text style={styles.announcementText} numberOfLines={1}>
+            {publicConfig.site.announcement}
+          </Text>
+        </View>
+      ) : null}
+
       <View style={styles.header}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <Image source={BRAND_MEDIA.beeMarkGold} style={{ width: 32, height: 32, resizeMode: 'contain' }} />
@@ -127,7 +150,7 @@ export default function HomeScreen({ navigation }) {
         <Search size={18} color={COLORS.muted} />
         <TextInput
           style={styles.searchInput}
-          placeholder="Search oils, serums, botanical actives..."
+          placeholder="Search oils, soaps, ingredients..."
           placeholderTextColor={COLORS.muted}
           value={search}
           onChangeText={setSearch}
@@ -135,6 +158,25 @@ export default function HomeScreen({ navigation }) {
         />
       </View>
 
+      {/* Categories */}
+      <View style={styles.filterWrap}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.concernsRow}>
+          {CATEGORIES.map((cat) => {
+            const active = selectedCategory === cat;
+            return (
+              <TouchableOpacity
+                key={cat}
+                style={[styles.catChip, active && styles.catChipActive]}
+                onPress={() => setSelectedCategory(cat)}
+              >
+                <Text style={[styles.chipText, active && styles.chipTextActive]}>{cat}</Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+      </View>
+
+      {/* Concerns */}
       <View style={styles.concernsWrap}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.concernsRow}>
           {CONCERNS.map((concern) => {
@@ -146,6 +188,24 @@ export default function HomeScreen({ navigation }) {
                 onPress={() => setSelectedConcern(concern)}
               >
                 <Text style={[styles.chipText, active && styles.chipTextActive]}>{concern}</Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+      </View>
+
+      {/* Sort Row */}
+      <View style={styles.sortWrap}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.concernsRow}>
+          {SORT_OPTIONS.map((opt) => {
+            const active = sortBy === opt.id;
+            return (
+              <TouchableOpacity
+                key={opt.label}
+                style={[styles.sortPill, active && styles.sortPillActive]}
+                onPress={() => setSortBy(opt.id)}
+              >
+                <Text style={[styles.sortText, active && styles.sortTextActive]}>{opt.label}</Text>
               </TouchableOpacity>
             );
           })}
@@ -195,7 +255,7 @@ export default function HomeScreen({ navigation }) {
           }
           ListEmptyComponent={
             <View style={styles.center}>
-              <Text style={styles.helperText}>No products match this concern or search.</Text>
+              <Text style={styles.helperText}>No formulations match your current filters.</Text>
             </View>
           }
         />
@@ -206,13 +266,20 @@ export default function HomeScreen({ navigation }) {
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: COLORS.ivory },
+  announcementBar: {
+    backgroundColor: COLORS.charcoal,
+    paddingVertical: 5,
+    paddingHorizontal: 12,
+    alignItems: 'center',
+  },
+  announcementText: { color: COLORS.goldLight, fontSize: 11, fontWeight: '600' },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: 16,
     paddingTop: 8,
-    paddingBottom: 12,
+    paddingBottom: 10,
   },
   eyebrow: { fontSize: 10, letterSpacing: 1.8, color: COLORS.goldDark, fontWeight: '700' },
   brandTitle: { fontSize: 24, fontWeight: '800', color: COLORS.charcoal, letterSpacing: 1 },
@@ -235,23 +302,43 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     borderWidth: 1,
     borderColor: COLORS.border,
-    height: 44,
+    height: 42,
     gap: 8,
   },
   searchInput: { flex: 1, color: COLORS.charcoal, fontSize: 14 },
-  concernsWrap: { marginTop: 12, marginBottom: 4 },
+  filterWrap: { marginTop: 10 },
+  concernsWrap: { marginTop: 6 },
+  sortWrap: { marginTop: 6, marginBottom: 4 },
   concernsRow: { paddingHorizontal: 16, gap: 8 },
+  catChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 10,
+    backgroundColor: COLORS.white,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  catChipActive: { backgroundColor: COLORS.goldDark, borderColor: COLORS.goldDark },
   chip: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
     borderRadius: 999,
     backgroundColor: COLORS.cream,
     borderWidth: 1,
     borderColor: COLORS.border,
   },
   chipActive: { backgroundColor: COLORS.charcoal, borderColor: COLORS.charcoal },
-  chipText: { fontSize: 12, color: COLORS.charcoal, fontWeight: '600' },
+  chipText: { fontSize: 11, color: COLORS.charcoal, fontWeight: '600' },
   chipTextActive: { color: COLORS.ivory },
+  sortPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+    backgroundColor: 'transparent',
+  },
+  sortPillActive: { backgroundColor: COLORS.sand },
+  sortText: { fontSize: 11, color: COLORS.muted, fontWeight: '600' },
+  sortTextActive: { color: COLORS.charcoal, fontWeight: '800' },
   listContent: { padding: 12, paddingBottom: 28 },
   row: { justifyContent: 'space-between', gap: 12 },
   card: {

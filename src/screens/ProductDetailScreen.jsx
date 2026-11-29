@@ -11,7 +11,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ArrowLeft, MessageCircle, ShieldCheck, ShoppingBag } from 'lucide-react-native';
+import { ArrowLeft, Award, Leaf, MessageCircle, ShieldCheck, ShoppingBag } from 'lucide-react-native';
 import { COLORS } from '../config/theme';
 import { GoodBeeMobileApi, buildWhatsAppUrl, resolveImageSource } from '../services/api';
 import { useAuth } from '../context/AuthContext';
@@ -21,6 +21,13 @@ export default function ProductDetailScreen({ route, navigation }) {
   const { product } = route.params;
   const { token, user } = useAuth();
   const { addToCart } = useCart();
+
+  const gallery =
+    Array.isArray(product.gallery) && product.gallery.length > 0
+      ? product.gallery
+      : [product.image].filter(Boolean);
+
+  const [selectedImage, setSelectedImage] = useState(gallery[0] || product.image);
   const [reviews, setReviews] = useState([]);
   const [canReview, setCanReview] = useState(false);
   const [showReviewBox, setShowReviewBox] = useState(false);
@@ -30,6 +37,7 @@ export default function ProductDetailScreen({ route, navigation }) {
   const [submittingReview, setSubmittingReview] = useState(false);
 
   useEffect(() => {
+    setSelectedImage(gallery[0] || product.image);
     GoodBeeMobileApi.getProductReviews(product.id)
       .then((res) => setReviews(res.reviews || []))
       .catch(() => {});
@@ -56,6 +64,13 @@ export default function ProductDetailScreen({ route, navigation }) {
       })
       .catch(() => setCanReview(false));
   }, [token, product?.id, product?.title]);
+
+  const handleAskActive = () => {
+    const url = buildWhatsAppUrl(
+      `Hello Good Bee Concierge, I have a question about ${product.title} (${product.sku || product.id}).`
+    );
+    Linking.openURL(url).catch(() => {});
+  };
 
   const handleSubmitReview = async () => {
     if (!headline.trim() || !comment.trim()) {
@@ -88,13 +103,6 @@ export default function ProductDetailScreen({ route, navigation }) {
     }
   };
 
-  const handleAskActive = () => {
-    const url = buildWhatsAppUrl(
-      `Hello Good Bee Concierge, I have a question about ${product.title} (${product.sku || product.id}).`
-    );
-    Linking.openURL(url).catch(() => {});
-  };
-
   return (
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.topBar}>
@@ -108,10 +116,35 @@ export default function ProductDetailScreen({ route, navigation }) {
       </View>
 
       <ScrollView contentContainerStyle={styles.content}>
-        <Image source={resolveImageSource(product.image)} style={styles.heroImage} />
+        <Image source={resolveImageSource(selectedImage)} style={styles.heroImage} />
+
+        {gallery.length > 1 ? (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.galleryRow}
+          >
+            {gallery.map((imgUrl, idx) => (
+              <TouchableOpacity
+                key={`${imgUrl}-${idx}`}
+                onPress={() => setSelectedImage(imgUrl)}
+                style={[styles.thumbWrap, selectedImage === imgUrl && styles.thumbWrapActive]}
+              >
+                <Image source={resolveImageSource(imgUrl)} style={styles.thumbImg} />
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        ) : null}
 
         <View style={styles.section}>
-          <Text style={styles.category}>{product.category}</Text>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Text style={styles.category}>{product.category}</Text>
+            {product.stock !== undefined ? (
+              <Text style={styles.stockText}>
+                {product.stock > 0 ? `In Stock (${product.stock})` : 'Out of Stock'}
+              </Text>
+            ) : null}
+          </View>
           <Text style={styles.title}>{product.title}</Text>
           {product.subtitle ? <Text style={styles.subtitle}>{product.subtitle}</Text> : null}
 
@@ -159,6 +192,38 @@ export default function ProductDetailScreen({ route, navigation }) {
             <View style={styles.verifyRow}>
               <ShieldCheck size={16} color={COLORS.sage} />
               <Text style={styles.verifyText}>{product.researchNotes}</Text>
+            </View>
+          ) : null}
+
+          {product.farmerStory ? (
+            <View style={styles.box}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+                <Leaf size={15} color={COLORS.sage} />
+                <Text style={[styles.boxTitle, { marginBottom: 0 }]}>Traceable Botanical Origin</Text>
+              </View>
+              <Text style={styles.boxItem}>
+                {product.farmerStory.farmerName} • {product.farmerStory.farmLocation}
+              </Text>
+              <Text style={styles.mutedText}>{product.farmerStory.cultivationMethod}</Text>
+              {product.farmerStory.farmerQuote ? (
+                <Text style={[styles.boxItem, { fontStyle: 'italic', marginTop: 6 }]}>
+                  "{product.farmerStory.farmerQuote}"
+                </Text>
+              ) : null}
+            </View>
+          ) : null}
+
+          {Array.isArray(product.accreditations) && product.accreditations.length > 0 ? (
+            <View style={styles.box}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+                <Award size={15} color={COLORS.goldDark} />
+                <Text style={[styles.boxTitle, { marginBottom: 0 }]}>Lab Accreditations</Text>
+              </View>
+              {product.accreditations.map((acc, i) => (
+                <Text key={i} style={styles.boxItem}>
+                  • {acc.name} ({acc.certNumber}) — {acc.issuer}
+                </Text>
+              ))}
             </View>
           ) : null}
 
@@ -275,8 +340,18 @@ const styles = StyleSheet.create({
   topTitle: { fontSize: 15, fontWeight: '700', color: COLORS.charcoal },
   content: { paddingBottom: 100 },
   heroImage: { width: '100%', height: 300, backgroundColor: COLORS.cream },
+  galleryRow: { paddingHorizontal: 16, paddingTop: 10, gap: 8 },
+  thumbWrap: {
+    borderRadius: 10,
+    overflow: 'hidden',
+    borderWidth: 2,
+    borderColor: 'transparent',
+  },
+  thumbWrapActive: { borderColor: COLORS.goldDark },
+  thumbImg: { width: 56, height: 56, backgroundColor: COLORS.cream },
   section: { padding: 16 },
   category: { fontSize: 11, fontWeight: '700', color: COLORS.goldDark, textTransform: 'uppercase' },
+  stockText: { fontSize: 11, fontWeight: '700', color: COLORS.sage },
   title: { fontSize: 22, fontWeight: '800', color: COLORS.charcoal, marginTop: 4 },
   subtitle: { fontSize: 13, color: COLORS.muted, marginTop: 4 },
   priceRow: { flexDirection: 'row', alignItems: 'baseline', gap: 10, marginTop: 12 },

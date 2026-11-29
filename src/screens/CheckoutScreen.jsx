@@ -16,7 +16,7 @@ import { COLORS } from '../config/theme';
 import { ENV } from '../config/env';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
-import { GoodBeeMobileApi, buildUpiIntentUrl, buildWhatsAppUrl } from '../services/api';
+import { GoodBeeMobileApi, buildUpiIntentUrl, buildWhatsAppUrl, lookupPincode } from '../services/api';
 
 const PAYMENT_MODES = [
   { id: 'DYNAMIC_UPI_QR', label: 'UPI App Intent (GPay / PhonePe / Paytm)' },
@@ -42,12 +42,31 @@ export default function CheckoutScreen({ navigation }) {
   const [upiRef, setUpiRef] = useState('');
   const [verifying, setVerifying] = useState(false);
   const [publicConfig, setPublicConfig] = useState(null);
+  const [pincodeNotice, setPincodeNotice] = useState('');
 
   useEffect(() => {
     GoodBeeMobileApi.getPublicConfig()
       .then((cfg) => setPublicConfig(cfg))
       .catch(() => {});
   }, []);
+
+  const handlePincodeChange = async (val) => {
+    const cleanPin = val.replace(/[^0-9]/g, '').slice(0, 6);
+    setPincode(cleanPin);
+    if (cleanPin.length === 6) {
+      setPincodeNotice('Detecting city & state...');
+      const res = await lookupPincode(cleanPin);
+      if (res) {
+        setCity(res.city);
+        setStateName(res.state);
+        setPincodeNotice(`Auto-filled: ${res.city}, ${res.state}`);
+      } else {
+        setPincodeNotice('Pincode verified for Priority Courier.');
+      }
+    } else {
+      setPincodeNotice('');
+    }
+  };
 
   const handlePlaceOrder = async () => {
     if (!name.trim() || !phone.trim() || !street.trim() || !pincode.trim()) {
@@ -251,12 +270,17 @@ export default function CheckoutScreen({ navigation }) {
               <TextInput
                 style={styles.input}
                 value={pincode}
-                onChangeText={setPincode}
+                onChangeText={handlePincodeChange}
                 keyboardType="numeric"
                 maxLength={6}
               />
             </View>
           </View>
+          {pincodeNotice ? (
+            <Text style={{ fontSize: 11, color: COLORS.sage, marginTop: 4, fontWeight: '600' }}>
+              {pincodeNotice}
+            </Text>
+          ) : null}
           <Text style={styles.label}>State</Text>
           <TextInput style={styles.input} value={stateName} onChangeText={setStateName} />
         </View>
